@@ -1,5 +1,6 @@
 import java.util.Objects;
 
+// realisation of HashMap + some basic methods
 public class HashMap<K, V> {
 
     private static final int DEFAULT_CAPACITY = 16;

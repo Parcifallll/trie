@@ -1,78 +1,67 @@
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-
-import HashMap;
 public class Trie {
-    private Node root;
+    private final Node root;
 
     public Trie() {
-        root = new Node();  // root is empty
+        root = new Node();
     }
 
     public void insert(String word) {
         Node cur = root;
         for (char ch : word.toCharArray()) {
-            if (cur.children.containsKey(ch)) {
-                cur = cur.children.get(ch);   // get existing child
-            } else { // if cur Node has no child -> create new Node
-                Node newNode = new Node();
-                cur.children.put(ch, newNode);
-                cur = newNode;
+            Node next = cur.children.get(ch);
+            if (next == null) {
+                next = new Node();
+                cur.children.put(ch, next);
             }
+            cur = next;
         }
-        cur.isEnd = true; // end of the word
+        cur.isEnd = true;
     }
 
     public boolean contains(String word) {
-        Node cur = root;
-        for (char ch : word.toCharArray()) {
-            cur = cur.children.get(ch); // get characters from cur child
-            if (cur == null) {
-                return false;  // no path -> word not exist
-            }
-        }
-        return cur.isEnd; // reached the end -> word exists (true)
+        Node node = findNode(word);
+        return node != null && node.isEnd;
     }
 
     public boolean startsWith(String prefix) {
+        return findNode(prefix) != null;
+    }
+
+    private Node findNode(String s) {
         Node cur = root;
-        for (char ch : prefix.toCharArray()) {
+        for (char ch : s.toCharArray()) {
             cur = cur.children.get(ch);
-            if (cur == null) {
-                return false;  // no path -> prefix not exist
-            }
+            if (cur == null) return null;
         }
-        return true;  // reached the end -> prefix exists (true)
+        return cur;
     }
 
-    // get all words by prefix
-    public List<String> getByPrefix(String prefix) {
-        List<String> result = new ArrayList<>();
-        Node prefixNode = root;
+    public String[] getByPrefix(String prefix) {
+        Node node = findNode(prefix);
+        if (node == null) return new String[0];
 
-        for (char ch : prefix.toCharArray()) {
-            prefixNode = prefixNode.children.get(ch);
-            if (prefixNode == null) {
-                return result;  // prefix not found
-            }
+        StringBuilder[] results = new StringBuilder[512];
+        int count = collectWords(node, new StringBuilder(prefix), results, 0);
+        String[] arr = new String[count];
+        for (int i = 0; i < count; i++) {
+            arr[i] = results[i].toString();
         }
-
-        collectWords(prefixNode, prefix, result);
-        return result;
+        return arr;
     }
 
-    // recursively collect all words with the same prefix
-    public void collectWords(Node node, String currentWord, List<String> result) {
+    private int collectWords(Node node, StringBuilder current, StringBuilder[] result, int index) {
         if (node.isEnd) {
-            result.add(currentWord);
+            result[index++] = new StringBuilder(current);
         }
-        for (Map.Entry<Character, Node> entry : node.children.entrySet()) {
-            char ch = entry.getKey();
-            Node child = entry.getValue();
-            collectWords(child, currentWord + ch, result);  // run recursion for each child
+        Object[] keys = node.children.keySet();
+        for (Object obj : keys) {
+            char ch = (Character) obj;
+            Node child = node.children.get(ch);
+            current.append(ch);
+            index = collectWords(child, current, result, index);
+            current.setLength(current.length() - 1);
         }
+        return index;
     }
 
     public void printTree() {
@@ -80,16 +69,24 @@ public class Trie {
         printNode(root, "", "");
     }
 
-    private void printNode(Node node, String indent, String curWord) {
-        List<Character> sortedKeys = new ArrayList<>(node.children.keySet());
-        Collections.sort(sortedKeys);
+    private void printNode(Node node, String indent, String currentWord) {
+        if (node.children.isEmpty()) return;
 
-        for (int i = 0; i < sortedKeys.size(); i++) {
-            char ch = sortedKeys.get(i);
-            Node child = node.children.get(ch);
-            String newWord = curWord + ch;
+        Object[] rawKeys = node.children.keySet();
+        char[] keys = new char[rawKeys.length];
+        Node[] children = new Node[rawKeys.length];
+        for (int i = 0; i < rawKeys.length; i++) {
+            keys[i] = (Character) rawKeys[i];
+            children[i] = node.children.get(keys[i]);
+        }
+        bubbleSort(keys, children);
 
-            boolean isLast = (i == sortedKeys.size() - 1);
+        for (int i = 0; i < keys.length; i++) {
+            char ch = keys[i];
+            Node child = children[i];
+            String newWord = currentWord + ch;
+
+            boolean isLast = (i == keys.length - 1);
             String ptr = isLast ? "└── " : "├── ";
 
             if (child.isEnd) {
@@ -103,8 +100,24 @@ public class Trie {
         }
     }
 
-    static class Node {
-        private Map<Character, Node> children = new HashMap<>();
-        boolean isEnd = false; // check if Node is the end of the word
+    // bubble sort for keys
+    private void bubbleSort(char[] keys, Node[] values) {
+        for (int i = 0; i < keys.length - 1; i++) {
+            for (int j = 0; j < keys.length - i - 1; j++) {
+                if (keys[j] > keys[j + 1]) {
+                    char tempKey = keys[j];
+                    Node tempVal = values[j];
+                    keys[j] = keys[j + 1];
+                    values[j] = values[j + 1];
+                    keys[j + 1] = tempKey;
+                    values[j + 1] = tempVal;
+                }
+            }
+        }
+    }
+
+    private static class Node {
+        HashMap<Character, Node> children = new HashMap<>();
+        boolean isEnd = false;
     }
 }
